@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050b18">
+<title>JARVIS Mobile</title>
+<style>
+:root{color-scheme:dark;--cyan:#67e8f9;--blue:#38bdf8;--muted:#8aa3bd}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 22%,#12304b 0,#071426 38%,#030711 78%);color:#e8f7ff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:650px;margin:auto;padding:calc(22px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center}
+.brand{letter-spacing:.28em;font-size:13px;color:var(--cyan);font-weight:700}
+.status{font-size:11px;color:#8de5ee;border:1px solid #256078;border-radius:99px;padding:7px 10px}
+h1{font-size:30px;letter-spacing:.12em;font-weight:500;margin:28px 0 4px}
+.sub{color:var(--muted);font-size:13px}
+.orb-wrap{display:grid;place-items:center;margin:35px 0 22px}
+.orb{width:190px;height:190px;border-radius:50%;border:1px solid #4dd8f0;box-shadow:0 0 22px #1db6db66,inset 0 0 35px #28b8e866;display:grid;place-items:center;position:relative;background:radial-gradient(circle,#4bdcf033 0 18%,#0a2945aa 48%,#06101e 72%)}
+.orb:before,.orb:after{content:"";position:absolute;border:1px solid #43c8e677;border-radius:50%;inset:-13px;animation:pulse 3s infinite}
+.orb:after{inset:-27px;opacity:.45;animation-delay:1.2s}
+@keyframes pulse{0%,100%{transform:scale(.96);opacity:.35}50%{transform:scale(1.04);opacity:.9}}
+.orb span{font-size:12px;letter-spacing:.25em;color:#baf8ff}
+.state{text-align:center;color:var(--cyan);font-size:12px;letter-spacing:.18em;min-height:20px}
+.panel{background:#071426cc;border:1px solid #21445b;border-radius:18px;padding:16px;margin-top:18px;box-shadow:0 12px 35px #0005}
+.label{font-size:10px;letter-spacing:.2em;color:#7fa5c2;margin-bottom:10px}
+.reply{font-size:15px;line-height:1.55;min-height:48px;color:#e3f7ff}
+.controls{display:flex;gap:10px;margin-top:14px}
+button{border:1px solid #317b98;border-radius:12px;background:#0b2940;color:#dffaff;padding:13px 14px;font-size:14px;font-weight:600}
+button:active{background:#15516c}
+#mic{flex:1;background:linear-gradient(120deg,#0c5470,#12365c);border-color:#57d9ef}
+input{width:100%;border:1px solid #28516a;border-radius:12px;background:#030d1b;color:#eafaff;padding:14px;font-size:16px;outline:none}
+.send{white-space:nowrap}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{border:1px solid #21445b;border-radius:13px;padding:13px;background:#071a2b}
+.tile b{display:block;font-size:11px;color:#78cfe3;letter-spacing:.12em;margin-bottom:7px}
+.tile span{font-size:17px}
+.note{font-size:11px;line-height:1.5;color:#829bb3;margin-top:18px}
+a{color:#8deeff}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">STARK INDUSTRIES</div><div class="status" id="status">SYSTEM ONLINE</div></header>
+<h1>J.A.R.V.I.S.</h1><div class="sub">Just A Rather Very Intelligent System</div>
+<div class="orb-wrap"><div class="orb"><span>J.A.R.V.I.S.</span></div></div>
+<div class="state" id="state">AWAITING INPUT</div>
+<section class="panel">
+ <div class="label">ASSISTANT RESPONSE</div>
+ <div class="reply" id="reply">Good morning. Systems are ready. How may I assist?</div>
+ <div class="controls"><button id="mic">● &nbsp; TAP TO SPEAK</button><button id="stop">STOP</button></div>
+</section>
+<section class="panel">
+ <div class="label">TYPE A COMMAND</div>
+ <div class="controls" style="margin-top:0"><input id="command" placeholder="e.g. What time is it?" autocomplete="off"><button class="send" id="send">SEND</button></div>
+</section>
+<section class="panel">
+ <div class="label">SYSTEM STATUS</div>
+ <div class="grid">
+  <div class="tile"><b>LOCAL TIME</b><span id="clock">--:--</span></div>
+  <div class="tile"><b>DATE</b><span id="date">--</span></div>
+  <div class="tile"><b>VOICE</b><span id="voice">Checking…</span></div>
+  <div class="tile"><b>MICROPHONE</b><span id="micstatus">Not started</span></div>
+ </div>
+</section>
+<div class="note">Version 1.0 · Runs in your browser. Voice recognition depends on iOS Safari support. No account or API key is used. This first version handles built-in commands; open-ended AI conversation requires an AI service connection.</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let recognition=null, listening=false;
+function say(text){
+  $('reply').textContent=text;
+  if(!('speechSynthesis' in window)){ $('state').textContent='TEXT RESPONSE'; return; }
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='en-GB'; u.rate=.94; u.pitch=.82;
+  const voices=speechSynthesis.getVoices();
+  const preferred=voices.find(v=>/en-GB/i.test(v.lang)&&/Daniel|Oliver|Arthur|George/i.test(v.name))||voices.find(v=>/en-GB/i.test(v.lang));
+  if(preferred)u.voice=preferred;
+  u.onstart=()=>$('state').textContent='SPEAKING';
+  u.onend=()=>$('state').textContent='AWAITING INPUT';
+  u.onerror=()=>$('state').textContent='VOICE OUTPUT UNAVAILABLE';
+  speechSynthesis.speak(u);
+}
+function respond(raw){
+ const q=raw.trim().toLowerCase(); if(!q)return;
+ $('command').value=raw;
+ $('state').textContent='PROCESSING';
+ if(/\b(hello|hi|hey)\b/.test(q)) return say('Hello. I am online and ready to assist.');
+ if(q.includes('your name')) return say('I am JARVIS, your personal assistant.');
+ if(q.includes('time')) return say('The current time is '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.');
+ if(q.includes('date')||q.includes('day is it')) return say('Today is '+new Date().toLocaleDateString('en-AU',{weekday:'long',day:'numeric',month:'long'})+'.');
+ if(q.includes('battery')) return say('I cannot read the iPhone battery level from this browser. You can check it in Control Centre.');
+ if(q.includes('open safari')||q.includes('search the web')) {say('Opening the web.');setTimeout(()=>location.href='https://www.google.com',500);return;}
+ if(q.includes('open youtube')) {say('Opening YouTube.');setTimeout(()=>location.href='https://www.youtube.com',500);return;}
+ if(q.includes('open spotify')) {say('Opening Spotify.');setTimeout(()=>location.href='spotify://',500);return;}
+ if(q.includes('open shortcuts')||q.includes('run shortcuts')) {say('Opening Shortcuts.');setTimeout(()=>location.href='shortcuts://',500);return;}
+ if(q.includes('who made you')||q.includes('who created you')) return say('I was built as a personal JARVIS-style assistant project.');
+ if(q.includes('stop talking')||q==='stop') {speechSynthesis.cancel();$('state').textContent='VOICE STOPPED';return;}
+ if(q.includes('help')||q.includes('what can you do')) return say('I can tell you the time and date, open supported apps and respond to a few built-in questions. More capabilities can be added.');
+ say('I heard you say: '+raw+'. I do not have an AI conversation engine connected yet, so I cannot answer that freely.');
+}
+function startListening(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){$('micstatus').textContent='Not supported';say('Voice recognition is not available in this browser. Please use the text command box.');return;}
+ if(listening){try{recognition.stop()}catch(e){}}
+ recognition=new SR(); recognition.lang='en-AU'; recognition.continuous=false; recognition.interimResults=false;
+ recognition.onstart=()=>{listening=true;$('micstatus').textContent='Listening';$('state').textContent='LISTENING';$('status').textContent='MIC ACTIVE';};
+ recognition.onresult=e=>{const t=e.results[0][0].transcript; $('micstatus').textContent='Recognised'; respond(t);};
+ recognition.onerror=e=>{$('micstatus').textContent='Error: '+e.error;$('state').textContent='MICROPHONE ERROR';};
+ recognition.onend=()=>{listening=false;$('status').textContent='SYSTEM ONLINE';if($('state').textContent==='LISTENING')$('state').textContent='AWAITING INPUT';};
+ try{recognition.start()}catch(e){$('micstatus').textContent='Could not start';}
+}
+$('mic').addEventListener('click',startListening);
+$('stop').addEventListener('click',()=>{if(recognition)recognition.stop();if('speechSynthesis'in window)speechSynthesis.cancel();$('state').textContent='STOPPED';});
+$('send').addEventListener('click',()=>respond($('command').value));
+$('command').addEventListener('keydown',e=>{if(e.key==='Enter')respond($('command').value)});
+function update(){const d=new Date();$('clock').textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});$('date').textContent=d.toLocaleDateString('en-AU',{day:'numeric',month:'short'});}
+update();setInterval(update,1000);
+if('speechSynthesis'in window){speechSynthesis.onvoiceschanged=()=>{$('voice').textContent=speechSynthesis.getVoices().length?'Available':'Unavailable';};$('voice').textContent=speechSynthesis.getVoices().length?'Available':'Loading';}else $('voice').textContent='Unavailable';
+</script>
+</body>
+</html>
